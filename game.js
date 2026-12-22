@@ -155,15 +155,15 @@ function updateCamera(){
   if(!bus||!bounds)return;
   const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),busHeading);
   if(cameraMode==="FPP"){
-    const eyeLocal=new THREE.Vector3(-bounds.width*.24,bounds.height*.79,-bounds.length*.24);
+    const eyeLocal=new THREE.Vector3(-bounds.width*.24,bounds.height*.90,-bounds.length*.12);
     const eye=bus.localToWorld(eyeLocal.clone());
     camera.position.copy(eye);
     const viewDir=forward.clone().applyAxisAngle(new THREE.Vector3(0,1,0),orbitYaw).applyAxisAngle(new THREE.Vector3(1,0,0),-orbitPitch);
     camera.lookAt(eye.clone().add(viewDir.multiplyScalar(12)));
   }else{
-    const dist=Math.max(8,bounds.length*1.65);
+    const dist=Math.max(6,bounds.length*1.18);
     const horizontal=Math.cos(orbitPitch)*dist;
-    const offset=new THREE.Vector3(Math.sin(orbitYaw)*horizontal,Math.sin(orbitPitch)*dist+2.3,Math.cos(orbitYaw)*horizontal);
+    const offset=new THREE.Vector3(Math.sin(orbitYaw)*horizontal,Math.sin(orbitPitch)*dist+1.8,Math.cos(orbitYaw)*horizontal);
     offset.applyAxisAngle(new THREE.Vector3(0,1,0),busHeading);
     camera.position.copy(bus.position).add(offset);
     camera.lookAt(bus.position.x,bus.position.y+bounds.height*.48,bus.position.z);
