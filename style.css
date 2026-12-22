@@ -1,1 +1,47 @@
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8eb5c9;font-family:Arial,sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}#loading{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:linear-gradient(145deg,#101820,#263b4a);color:#fff}.load-card{width:min(82vw,360px);text-align:center}.brand{font-weight:800;letter-spacing:2px;font-size:20px;margin-bottom:22px}.bar{height:9px;border-radius:9px;background:#40515c;overflow:hidden;margin-top:15px}#loadFill{height:100%;width:0;background:#42b8e8;transition:width .15s}#loadPercent{margin-top:9px;font-size:14px}#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px;pointer-events:none;color:white;text-shadow:0 2px 4px #000;font-weight:bold}#status,#cameraLabel,.meters span{background:#14232dcc;padding:8px 10px;border-radius:8px;font-size:12px}.meters{display:flex;gap:5px}.meters span{font-variant-numeric:tabular-nums}#error{position:fixed;top:55px;left:12px;right:12px;color:#fff;background:#9c2525e8;padding:10px;border-radius:8px;font-size:12px;display:none;z-index:20}#controls{position:fixed;bottom:12px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:end;gap:8px}button{border:1px solid #ffffff55;border-radius:11px;background:#14232ddd;color:white;font-weight:bold;min-width:42px;min-height:44px;padding:8px;touch-action:none;user-select:none;-webkit-user-select:none}.left-controls,.pedals{display:flex;gap:6px;align-items:end}.left-controls{flex-direction:column}.steering{display:flex;gap:6px}.steering button{min-width:52px;min-height:54px;font-size:20px}.gearbox{display:grid;grid-template-columns:repeat(3,42px);gap:5px}.gearbox button{min-width:42px;min-height:40px;padding:4px}.gearbox button.active{background:#1686bd;border-color:#9de3ff}.pedals{flex-direction:column}.pedals button{min-width:68px;min-height:40px;font-size:10px}.pedals #gasBtn{background:#176b43dd}.pedals #brakeBtn{background:#9c302ddd}.pedals #clutchBtn{background:#66552ddd}@media(min-width:700px){#controls{max-width:800px;left:50%;transform:translateX(-50%)}.gearbox{grid-template-columns:repeat(3,48px)}.gearbox button{min-width:48px}}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#a9c8d8;font-family:Arial,sans-serif;touch-action:none}
+body{position:relative}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#loading{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:linear-gradient(145deg,#101820,#263b4a);color:#fff}
+.load-card{width:min(82vw,360px);text-align:center}
+.brand{font-weight:800;letter-spacing:2px;font-size:20px;margin-bottom:22px}
+.bar{height:9px;border-radius:9px;background:#40515c;overflow:hidden;margin-top:15px}
+#loadFill{height:100%;width:0;background:#42b8e8;transition:width .15s}
+#loadPercent{margin-top:9px;font-size:14px}
+#hud{position:fixed;z-index:2;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px;pointer-events:none;color:white;text-shadow:0 2px 4px #000;font-weight:bold}
+#status,#cameraLabel,.meters span{background:#14232ddd;padding:9px 11px;border-radius:9px;font-size:12px}
+.meters{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.meters span{font-variant-numeric:tabular-nums}
+#cameraLabel{min-width:52px;text-align:center}
+#error{position:fixed;z-index:20;top:58px;left:12px;right:12px;color:#fff;background:#9c2525e8;padding:10px;border-radius:8px;font-size:12px;display:none}
+#controls{position:fixed;z-index:3;bottom:max(12px,env(safe-area-inset-bottom));left:10px;right:10px;display:flex;justify-content:space-between;align-items:end;gap:7px;pointer-events:none}
+#controls button{pointer-events:auto;border:1px solid #ffffff66;border-radius:11px;background:#14232de8;color:white;font-weight:bold;min-width:40px;min-height:44px;padding:8px 9px;touch-action:none;user-select:none;-webkit-user-select:none}
+.left-controls,.pedals{display:flex;gap:6px;align-items:end}
+.left-controls{flex-direction:column}
+#cameraBtn{min-width:100px!important;min-height:46px!important}
+.steering{display:flex;gap:6px}
+.steering button{min-width:48px!important;min-height:50px!important;font-size:19px}
+.gearbox{display:grid;grid-template-columns:repeat(3,38px);gap:4px}
+.gearbox button{min-width:38px!important;min-height:38px!important;padding:3px}
+.gearbox button.active{background:#1686bd;border-color:#9de3ff}
+.pedals{flex-direction:column}
+.pedals button{min-width:65px!important;min-height:39px!important;font-size:10px}
+.pedals #gasBtn{background:#176b43e8}
+.pedals #brakeBtn{background:#9c302de8}
+.pedals #clutchBtn{background:#66552de8}
+@media(max-width:430px){
+  #controls{left:6px;right:6px;gap:4px}
+  #controls button{padding:6px}
+  .left-controls,.pedals{gap:4px}
+  .gearbox{grid-template-columns:repeat(3,32px);gap:3px}
+  .gearbox button{min-width:32px!important;min-height:34px!important;font-size:12px}
+  .steering button{min-width:40px!important;min-height:45px!important}
+  .pedals button{min-width:56px!important;font-size:9px}
+  #cameraBtn{min-width:82px!important}
+  #status,#cameraLabel,.meters span{font-size:10px;padding:7px}
+}
+@media(min-width:700px){
+  #controls{max-width:850px;left:50%;right:auto;width:calc(100% - 24px);transform:translateX(-50%)}
+  .gearbox{grid-template-columns:repeat(3,46px)}
+  .gearbox button{min-width:46px!important}
+}
