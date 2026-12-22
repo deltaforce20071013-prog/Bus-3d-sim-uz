@@ -65,7 +65,7 @@ function findWheels(root){
   ["wheel_lb","wheel_rb"].forEach(n=>{const o=root.getObjectByName(n);if(o&&!wheelNodes.rear.includes(o))wheelNodes.rear.push(o);});
 }
 
-function improveBusMaterials(root,size){
+function improveBusMaterials(root,size,center){
   root.traverse(o=>{
     if(!o.isMesh)return;
     o.castShadow=true;o.receiveShadow=true;
@@ -87,10 +87,10 @@ function improveBusMaterials(root,size){
   const stripeLength=size.z*.72;
   for(const side of [-1,1]){
     const stripe=new THREE.Mesh(new THREE.BoxGeometry(.025,size.y*.035,stripeLength),stripeMat);
-    stripe.position.set(side*(size.x*.502),size.y*.43,0);
+    stripe.position.set(center.x+side*(size.x*.502),center.y+size.y*.43,center.z);
     stripe.castShadow=true;root.add(stripe);
     const lower=new THREE.Mesh(new THREE.BoxGeometry(.022,size.y*.014,stripeLength*.88),stripeMat);
-    lower.position.set(side*(size.x*.502),size.y*.385,0);root.add(lower);
+    lower.position.set(center.x+side*(size.x*.502),center.y+size.y*.385,center.z);root.add(lower);
   }
 }
 
@@ -108,7 +108,7 @@ loader.load("./assets/Untitled.glb",gltf=>{
   scene.add(bus);
   bounds={width:originalSize.x*scale,height:originalSize.y*scale,length:originalSize.z*scale};
   findWheels(bus);
-  improveBusMaterials(bus,originalSize);
+  improveBusMaterials(bus,originalSize,center);
   // The model's forward direction is -Z. Driver seat is on the left.
   progress(100);status.textContent="Avtobus tayyor";
   $("loadText").textContent="Tayyor";
@@ -127,7 +127,7 @@ hold("leftBtn",v=>steerTarget=v?-1:0);
 hold("rightBtn",v=>steerTarget=v?1:0);
 document.querySelectorAll("[data-gear]").forEach(btn=>btn.addEventListener("click",()=>{
   const next=btn.dataset.gear;
-  if(Math.abs(speed)>.8 && next!=="N" && next!==gear)return;
+  if(Math.abs(speed)>.8 && clutch<.5 && next!==gear && next!=="N")return;\n  if(next==="R" && speed>.8)return;\n  if(["1","2","3","4","5"].includes(next) && speed<-.8)return;
   gear=next;
   $("gearDisplay").textContent=gear;
   document.querySelectorAll("[data-gear]").forEach(b=>b.classList.toggle("active",b.dataset.gear===gear));
@@ -203,7 +203,7 @@ function simulate(dt){
   wheelNodes.front.forEach(w=>{w.rotation.y=steeringAngle;});
   const wheelDelta=(speed/wheelRadius)*dt;
   wheelSpin-=wheelDelta;
-  [...wheelNodes.front,...wheelNodes.rear].forEach(w=>{w.rotation.x-=wheelDelta;});
+  [...wheelNodes.front,...wheelNodes.rear].forEach(w=>{if(!w.userData.baseRot)w.userData.baseRot=w.rotation.clone();w.rotation.x-=wheelDelta;});
 
   const wheelBase=Math.max(2.8,bounds.length*.48);
   if(Math.abs(speed)>.05)busHeading+=Math.tan(steeringAngle)/wheelBase*speed*dt;
