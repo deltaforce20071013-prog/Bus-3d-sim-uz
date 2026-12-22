@@ -12,11 +12,30 @@
 </head>
 <body>
 <div id="loading"><div class="load-card"><div class="brand">BUS SIMULATOR UZ</div><div id="loadText">Avtobus yuklanmoqda...</div><div class="bar"><div id="loadFill"></div></div><div id="loadPercent">0%</div></div></div>
-<div id="hud"><div id="status">Model kutilmoqda...</div><div id="cameraLabel">TPP</div></div>
+<div id="hud">
+  <div id="status">Model kutilmoqda...</div>
+  <div class="meters"><span id="speed">0 km/h</span><span id="rpm">800 RPM</span><span id="gearDisplay">N</span></div>
+  <div id="cameraLabel">TPP</div>
+</div>
 <div id="error"></div>
 <div id="controls">
-<button id="cameraBtn">KAMERA</button>
-<div class="drive-row"><button id="leftBtn">◀</button><button id="rightBtn">▶</button><button id="brakeBtn">TORMOZ</button><button id="gasBtn">GAZ</button></div>
+  <div class="left-controls">
+    <button id="cameraBtn">TPP / FPP</button>
+    <div class="steering">
+      <button id="leftBtn">◀</button>
+      <button id="rightBtn">▶</button>
+    </div>
+  </div>
+  <div class="gearbox">
+    <button data-gear="1">1</button><button data-gear="2">2</button><button data-gear="3">3</button>
+    <button data-gear="4">4</button><button data-gear="5">5</button><button data-gear="N">N</button>
+    <button data-gear="R">R</button>
+  </div>
+  <div class="pedals">
+    <button id="clutchBtn">ILASHISH</button>
+    <button id="brakeBtn">TORMOZ</button>
+    <button id="gasBtn">GAZ</button>
+  </div>
 </div>
 <script type="module" src="./game.js"></script>
 </body>
