@@ -1,161 +1,232 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fc5d8);
-scene.fog = new THREE.Fog(0x9fc5d8, 75, 190);
-
-const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, 0.1, 500);
-camera.position.set(8, 5, 11);
-
-const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+// Scene and mobile renderer
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xa9c8d8);
+scene.fog=new THREE.Fog(0xa9c8d8,90,220);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,0.08,500);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.18;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe8f5ff, 0x65705b, 2.0));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-sun.position.set(-35, 55, 25);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024,1024);
-scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xeaf6ff,0x66705d,2.0));
+const sun=new THREE.DirectionalLight(0xfff4df,2.4);
+sun.position.set(-30,55,28);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(100,100),
-  new THREE.MeshStandardMaterial({color:0x777d78, roughness:1})
-);
-ground.rotation.x = -Math.PI/2;
-ground.receiveShadow = true;
-scene.add(ground);
+// 100 x 100 metre test area
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x777d78,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(12,100),new THREE.MeshStandardMaterial({color:0x303437,roughness:1}));
+road.rotation.x=-Math.PI/2;road.position.y=.012;road.receiveShadow=true;scene.add(road);
+const markingMat=new THREE.MeshBasicMaterial({color:0xe9dfbd});
+for(let z=-48;z<50;z+=8){const m=new THREE.Mesh(new THREE.PlaneGeometry(.14,4),markingMat);m.rotation.x=-Math.PI/2;m.position.set(0,.025,z);scene.add(m);}
 
-const road = new THREE.Mesh(
-  new THREE.PlaneGeometry(12,100),
-  new THREE.MeshStandardMaterial({color:0x34383b, roughness:1})
-);
-road.rotation.x = -Math.PI/2;
-road.position.y = 0.012;
-road.receiveShadow = true;
-scene.add(road);
+const $=id=>document.getElementById(id);
+const loading=$("loading"),fill=$("loadFill"),percent=$("loadPercent"),status=$("status"),errorBox=$("error");
+function progress(v){v=Math.max(0,Math.min(100,Math.round(v)));fill.style.width=v+"%";percent.textContent=v+"%";}
+function fail(msg){errorBox.style.display="block";errorBox.textContent=msg;status.textContent="Yuklash xatosi";$("loadText").textContent="Model yuklanmadi";}
 
-const lineMat = new THREE.MeshBasicMaterial({color:0xe8dfb9});
-for(let z=-47; z<50; z+=8){
-  const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.16,4),lineMat);
-  mark.rotation.x=-Math.PI/2;
-  mark.position.set(0,0.025,z);
-  scene.add(mark);
-}
-
-let bus=null, cameraMode="TPP", yaw=0, pitch=0.18, dragging=false, lastX=0,lastY=0;
-const status=document.getElementById("status");
-const errorBox=document.getElementById("error");
-const fill=document.getElementById("loadFill");
-const percent=document.getElementById("loadPercent");
-const loading=document.getElementById("loading");
-
-function setProgress(v){
-  const p=Math.max(0,Math.min(100,Math.round(v)));
-  fill.style.width=p+"%";
-  percent.textContent=p+"%";
-}
-function showError(message){
-  errorBox.style.display="block";
-  errorBox.textContent=message;
-  status.textContent="Yuklash xatosi";
-  document.getElementById("loadText").textContent="Model yuklanmadi";
-}
+let bus=null,bounds=null;
+let wheelNodes={front:[],rear:[]};
+let cameraMode="TPP",orbitYaw=0,orbitPitch=.16,dragging=false,lastX=0,lastY=0;
+let speed=0,engineRPM=800,steer=0,steerTarget=0,gear="N",throttle=0,brake=0,clutch=0;
+const MAX_STEER=THREE.MathUtils.degToRad(34);
+const gearRatios={1:5.10,2:2.90,3:1.75,4:1.22,5:.88,R:4.65,N:0};
+const finalDrive=4.55,wheelRadius=.48,vehicleMass=10500;
+let wheelSpin=0,busHeading=0;
 
 const manager=new THREE.LoadingManager();
-manager.setURLModifier((url)=>{
-  const name=decodeURIComponent(url.split(/[\\/]/).pop().split("?")[0]);
-  if(/\.(png|jpe?g|webp)$/i.test(name)){
-    return new URL("./assets/textures/"+name, location.href).href;
-  }
+manager.setURLModifier(url=>{
+  const clean=decodeURIComponent(url.split(/[\\/]/).pop().split("?")[0]);
+  if(/\.(png|jpe?g|webp)$/i.test(clean))return new URL("./assets/textures/"+clean,location.href).href;
   return url;
 });
-manager.onProgress=(url,loaded,total)=>setProgress(total?loaded/total*90:10);
-manager.onError=(url)=>console.warn("Yuklanmagan resurs:",url);
+manager.onProgress=(url,loaded,total)=>progress(total?Math.min(94,loaded/total*90):8);
+manager.onError=url=>console.warn("Resurs topilmadi:",url);
 
-const loader=new GLTFLoader(manager);
-loader.load("./assets/Untitled.glb",(gltf)=>{
-  bus=gltf.scene;
-  bus.traverse(o=>{
-    if(o.isMesh){
-      o.castShadow=true;
-      o.receiveShadow=true;
-      if(o.material){
-        const mats=Array.isArray(o.material)?o.material:[o.material];
-        mats.forEach(m=>{m.needsUpdate=true;});
-      }
+function findWheels(root){
+  root.traverse(o=>{
+    const n=(o.name||"").toLowerCase().replace(/[ -]/g,"_");
+    if(/wheel|balon|gildirak|g'ildirak/.test(n)){
+      if(/lf|rf|front|old|_f/.test(n))wheelNodes.front.push(o);
+      else if(/lb|rb|rear|back|orqa|_b/.test(n))wheelNodes.rear.push(o);
     }
   });
-  const box=new THREE.Box3().setFromObject(bus);
-  const size=box.getSize(new THREE.Vector3());
-  const center=box.getCenter(new THREE.Vector3());
-  const maxDim=Math.max(size.x,size.y,size.z);
-  if(!Number.isFinite(maxDim)||maxDim===0) throw new Error("Model o‘lchamini aniqlab bo‘lmadi");
+  // If naming is not recognized, try exact known names from the supplied model.
+  ["wheel_lf","wheel_rf"].forEach(n=>{const o=root.getObjectByName(n);if(o&&!wheelNodes.front.includes(o))wheelNodes.front.push(o);});
+  ["wheel_lb","wheel_rb"].forEach(n=>{const o=root.getObjectByName(n);if(o&&!wheelNodes.rear.includes(o))wheelNodes.rear.push(o);});
+}
+
+function improveBusMaterials(root,size){
+  root.traverse(o=>{
+    if(!o.isMesh)return;
+    o.castShadow=true;o.receiveShadow=true;
+    const name=(o.name+" "+(o.material?.name||"")).toLowerCase();
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    const protectedPart=/tire|tyre|wheel|balon|glass|window|oyna|light|lamp|seat|salon|interior|dashboard|torpedo|rul|rubber|black|shina/.test(name);
+    const bodyPart=/body|kuzov|exterior|shell|door|eshik|panel|main|bus|mesh/.test(name);
+    mats.forEach(m=>{
+      if(!m)return;
+      if(m.color && bodyPart && !protectedPart){
+        m.color.set(0xf0eee5);
+        m.roughness=Math.max(m.roughness??.5,.48);
+      }
+      m.needsUpdate=true;
+    });
+  });
+  // Thin blue livery stripes on both sides, attached to the bus so they move with it.
+  const stripeMat=new THREE.MeshStandardMaterial({color:0x0877bd,metalness:.12,roughness:.42});
+  const stripeLength=size.z*.72;
+  for(const side of [-1,1]){
+    const stripe=new THREE.Mesh(new THREE.BoxGeometry(.025,size.y*.035,stripeLength),stripeMat);
+    stripe.position.set(side*(size.x*.502),size.y*.43,0);
+    stripe.castShadow=true;root.add(stripe);
+    const lower=new THREE.Mesh(new THREE.BoxGeometry(.022,size.y*.014,stripeLength*.88),stripeMat);
+    lower.position.set(side*(size.x*.502),size.y*.385,0);root.add(lower);
+  }
+}
+
+const loader=new GLTFLoader(manager);
+loader.load("./assets/Untitled.glb",gltf=>{
+  bus=gltf.scene;
+  const initialBox=new THREE.Box3().setFromObject(bus);
+  const originalSize=initialBox.getSize(new THREE.Vector3());
+  const center=initialBox.getCenter(new THREE.Vector3());
+  const maxDim=Math.max(originalSize.x,originalSize.y,originalSize.z);
+  if(!Number.isFinite(maxDim)||maxDim<=0){fail("Model o‘lchami noto‘g‘ri.");return;}
   const scale=5.5/maxDim;
   bus.scale.setScalar(scale);
-  bus.position.x=-center.x*scale;
-  bus.position.z=-center.z*scale;
-  bus.position.y=-box.min.y*scale;
+  bus.position.set(-center.x*scale,-initialBox.min.y*scale,-center.z*scale);
   scene.add(bus);
-  setProgress(100);
-  status.textContent="Avtobus tayyor";
-  document.getElementById("loadText").textContent="Tayyor";
-  setTimeout(()=>loading.style.display="none",500);
-},(e)=>{
-  if(e.total)setProgress(Math.min(95,e.loaded/e.total*90));
-},(err)=>{
-  console.error(err);
-  showError("GLB yoki tekstura yuklanmadi. GitHub fayl manzillarini tekshiring.");
+  bounds={width:originalSize.x*scale,height:originalSize.y*scale,length:originalSize.z*scale};
+  findWheels(bus);
+  improveBusMaterials(bus,originalSize);
+  // The model's forward direction is -Z. Driver seat is on the left.
+  progress(100);status.textContent="Avtobus tayyor";
+  $("loadText").textContent="Tayyor";
+  setTimeout(()=>loading.style.display="none",450);
+  updateCamera();
+},xhr=>{if(xhr.total)progress(Math.min(94,xhr.loaded/xhr.total*90));},err=>{
+  console.error(err);fail("assets/Untitled.glb yoki teksturalar yuklanmadi. Fayl nomlari va manzillarini tekshiring.");
+});
+
+// Hold controls work with touch and mouse.
+function hold(id,setter){const el=$(id);const down=e=>{e.preventDefault();setter(true);};const up=e=>{e.preventDefault();setter(false);};el.addEventListener("pointerdown",down);["pointerup","pointercancel","pointerleave"].forEach(t=>el.addEventListener(t,up));}
+hold("gasBtn",v=>throttle=v?1:0);
+hold("brakeBtn",v=>brake=v?1:0);
+hold("clutchBtn",v=>clutch=v?1:0);
+hold("leftBtn",v=>steerTarget=v?-1:0);
+hold("rightBtn",v=>steerTarget=v?1:0);
+document.querySelectorAll("[data-gear]").forEach(btn=>btn.addEventListener("click",()=>{
+  const next=btn.dataset.gear;
+  if(Math.abs(speed)>.8 && next!=="N" && next!==gear)return;
+  gear=next;
+  $("gearDisplay").textContent=gear;
+  document.querySelectorAll("[data-gear]").forEach(b=>b.classList.toggle("active",b.dataset.gear===gear));
+}));
+
+$("cameraBtn").addEventListener("click",()=>{
+  cameraMode=cameraMode==="TPP"?"FPP":"TPP";
+  $("cameraLabel").textContent=cameraMode;
+  updateCamera();
+});
+
+renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;});
+addEventListener("pointerup",()=>dragging=false);
+addEventListener("pointercancel",()=>dragging=false);
+addEventListener("pointermove",e=>{
+  if(!dragging)return;
+  const dx=e.clientX-lastX,dy=e.clientY-lastY;
+  // Inverted orbit drag corrected: drag right moves the view to the right.
+  orbitYaw-=dx*.006;
+  orbitPitch=THREE.MathUtils.clamp(orbitPitch+dy*.004,-.22,.72);
+  lastX=e.clientX;lastY=e.clientY;
 });
 
 function updateCamera(){
-  if(!bus)return;
-  const target=new THREE.Vector3();
-  if(cameraMode==="TPP"){
-    const distance=11;
-    const horizontal=Math.cos(pitch)*distance;
-    camera.position.set(
-      bus.position.x+Math.sin(yaw)*horizontal,
-      bus.position.y+2.8+Math.sin(pitch)*distance,
-      bus.position.z+Math.cos(yaw)*horizontal
-    );
-    target.set(bus.position.x,bus.position.y+1.5,bus.position.z);
+  if(!bus||!bounds)return;
+  const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),busHeading);
+  if(cameraMode==="FPP"){
+    const eyeLocal=new THREE.Vector3(-bounds.width*.24,bounds.height*.79,-bounds.length*.24);
+    const eye=bus.localToWorld(eyeLocal.clone());
+    camera.position.copy(eye);
+    const viewDir=forward.clone().applyAxisAngle(new THREE.Vector3(0,1,0),orbitYaw).applyAxisAngle(new THREE.Vector3(1,0,0),-orbitPitch);
+    camera.lookAt(eye.clone().add(viewDir.multiplyScalar(12)));
   }else{
-    camera.position.set(bus.position.x,bus.position.y+2.2,bus.position.z-0.5);
-    target.set(camera.position.x-Math.sin(yaw),camera.position.y+Math.sin(pitch),camera.position.z-Math.cos(yaw));
+    const dist=Math.max(8,bounds.length*1.65);
+    const horizontal=Math.cos(orbitPitch)*dist;
+    const offset=new THREE.Vector3(Math.sin(orbitYaw)*horizontal,Math.sin(orbitPitch)*dist+2.3,Math.cos(orbitYaw)*horizontal);
+    offset.applyAxisAngle(new THREE.Vector3(0,1,0),busHeading);
+    camera.position.copy(bus.position).add(offset);
+    camera.lookAt(bus.position.x,bus.position.y+bounds.height*.48,bus.position.z);
   }
-  camera.lookAt(target);
 }
-document.getElementById("cameraBtn").addEventListener("click",()=>{
-  cameraMode=cameraMode==="TPP"?"FPP":"TPP";
-  document.getElementById("cameraLabel").textContent=cameraMode;
-  updateCamera();
-});
-renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;});
-addEventListener("pointerup",()=>dragging=false);
-addEventListener("pointermove",e=>{
-  if(!dragging)return;
-  yaw+=(e.clientX-lastX)*0.006;
-  pitch=Math.max(-0.25,Math.min(0.75,pitch+(e.clientY-lastY)*0.004));
-  lastX=e.clientX;lastY=e.clientY;
-  updateCamera();
-});
-addEventListener("resize",()=>{
-  camera.aspect=innerWidth/innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
-});
-function animate(){
+
+// Basic vehicle dynamics: engine torque, gear ratios, braking, rolling resistance and steering.
+function simulate(dt){
+  if(!bus)return;
+  steerTarget=THREE.MathUtils.clamp(steerTarget,-1,1);
+  steer=THREE.MathUtils.damp(steer,steerTarget,5.5,dt);
+  const ratio=gearRatios[gear]||0;
+  const inGear=ratio!==0 && clutch<.5;
+  const direction=gear==="R"?-1:1;
+  const speedKmh=Math.abs(speed)*3.6;
+  const idle=800,redline=2400;
+  const wheelRPM=Math.abs(speed)/wheelRadius*60/(2*Math.PI);
+  const coupledRPM=wheelRPM*Math.abs(ratio)*finalDrive;
+  const freeRPM=idle+throttle*1050;
+  engineRPM=inGear?THREE.MathUtils.clamp(Math.max(idle,coupledRPM+throttle*260),idle,redline):freeRPM;
+  const rpmFactor=THREE.MathUtils.clamp(1-Math.max(0,engineRPM-1900)/1100,.35,1);
+  const torque=950;
+  let driveForce=0;
+  if(inGear && throttle>0){
+    driveForce=torque*ratio*finalDrive*.82/wheelRadius*throttle*rpmFactor*direction;
+  }
+  const brakeForce=brake*vehicleMass*5.5;
+  let acceleration=driveForce/vehicleMass;
+  if(Math.abs(speed)>.02)acceleration-=Math.sign(speed)*(brakeForce/vehicleMass+.16+Math.abs(speed)*.018);
+  if(brake>0 && Math.abs(speed)<.18)speed=0;
+  speed+=acceleration*dt;
+  speed=THREE.MathUtils.clamp(speed,-9,27);
+  if(!inGear && Math.abs(speed)<.04)speed=0;
+
+  const steeringAngle=steer*MAX_STEER;
+  // Front axle steering pivots; wheels roll around their local axle.
+  wheelNodes.front.forEach(w=>{w.rotation.y=steeringAngle;});
+  const wheelDelta=(speed/wheelRadius)*dt;
+  wheelSpin-=wheelDelta;
+  [...wheelNodes.front,...wheelNodes.rear].forEach(w=>{w.rotation.x-=wheelDelta;});
+
+  const wheelBase=Math.max(2.8,bounds.length*.48);
+  if(Math.abs(speed)>.05)busHeading+=Math.tan(steeringAngle)/wheelBase*speed*dt;
+  bus.rotation.y=busHeading;
+  bus.position.x+=-Math.sin(busHeading)*speed*dt;
+  bus.position.z+=-Math.cos(busHeading)*speed*dt;
+
+  $("speed").textContent=Math.round(Math.abs(speed)*3.6)+" km/h";
+  $("rpm").textContent=Math.round(engineRPM)+" RPM";
+}
+
+let previous=performance.now();
+function animate(now){
   requestAnimationFrame(animate);
+  const dt=Math.min(.04,(now-previous)/1000||0);previous=now;
+  simulate(dt);
   updateCamera();
   renderer.render(scene,camera);
 }
-animate();
+requestAnimationFrame(animate);
+
+addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+});
