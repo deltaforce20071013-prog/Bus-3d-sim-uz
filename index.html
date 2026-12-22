@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101820">
+<title>Bus 3D Simulator UZ</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="loading"><div class="load-card"><div class="brand">BUS SIMULATOR UZ</div><div id="loadText">Avtobus yuklanmoqda...</div><div class="bar"><div id="loadFill"></div></div><div id="loadPercent">0%</div></div></div>
+<div id="hud"><div id="status">Model kutilmoqda...</div><div id="cameraLabel">TPP</div></div>
+<div id="error"></div>
+<div id="controls">
+<button id="cameraBtn">KAMERA</button>
+<div class="drive-row"><button id="leftBtn">◀</button><button id="rightBtn">▶</button><button id="brakeBtn">TORMOZ</button><button id="gasBtn">GAZ</button></div>
+</div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
